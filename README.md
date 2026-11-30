@@ -8,7 +8,8 @@ Hyprland parts:
 - **Guest profiles** (`profiles/`): cloud image + cloud-init that boot straight
   into a Hyprland session, always with QMP. `plain-hyprland` is one head with a
   saved session snapshot; `steam-two-head` adds Steam on two heads at scale 1.5
-  and 1.0 (vmkit multi-head).
+  and 1.0 (vmkit multi-head); `desktop-boot` is a UEFI guest with three heads
+  for the whole boot chain (see below).
 - **Session helpers**: push a binary, run commands inside the guest's Hyprland
   session, apply Hyprland options (`hyprctl eval 'hl.config({...})'`).
 - **Scenarios**: TOML files of steps, where each step is an action
