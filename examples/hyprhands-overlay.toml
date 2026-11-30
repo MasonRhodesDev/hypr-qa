@@ -6,7 +6,7 @@ snapshot = "session-ready"
 hyprland = { cursor = { no_hardware_cursors = true } }
 
 [[setup]]
-push = { src = "../hyprhands/target/release/hyprhands", dst = "/usr/local/bin/hyprhands", mode = "0755" }
+push = { src = "${HYPRHANDS_BIN}", dst = "/usr/local/bin/hyprhands", mode = "0755" }
 
 [hyprhands]
 argv = ["hyprhands", "serve", "--monitor", "Virtual-1"]

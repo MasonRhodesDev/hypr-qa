@@ -275,6 +275,23 @@ class RunnerE2E(unittest.TestCase):
         self.assertTrue(any("qa-cursor-plane" in e for e in res["errors"]), res["errors"])
         self.assertFalse(os.path.exists(os.path.join(run, "frames.jsonl")))
 
+    def test_push_src_takes_its_path_from_the_environment(self):
+        binary = os.path.join(self.tmp, "tool")
+        open(binary, "w").close()
+        text = ('name="p"\nprofile="fake"\n[[setup]]\npush={src="${HQA_TEST_BIN}",dst="/usr/local/bin/tool"}\n'
+                '[[step]]\nid="a"\ndo={wait_ms=1}\n')
+        with mock.patch.dict(os.environ, {"HQA_TEST_BIN": binary}):
+            code, run = self.run_it(text)
+        self.assertEqual(code, 0)
+        self.assertIn(f"push {binary} /usr/local/bin/tool", open(os.path.join(self.state, "calls.log")).read())
+        os.unlink(os.path.join(self.state, "calls.log"))
+        with mock.patch.dict(os.environ, {"HQA_TEST_BIN": ""}):
+            code, run = self.run_it(text)
+        self.assertEqual(code, 2)
+        res = json.load(open(os.path.join(run, "results.json")))
+        self.assertTrue(any("$HQA_TEST_BIN is not set" in e for e in res["errors"]), res["errors"])
+        self.assertNotIn("push", open(os.path.join(self.state, "calls.log")).read())
+
     def test_non_utf8_output_is_kept_not_fatal(self):
         code, run = self.run_it('name="u"\nprofile="fake"\n[[step]]\nid="bin"\n'
                                 'do={session="printf \'x\\\\377\\\\376\'"}\n')
