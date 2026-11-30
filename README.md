@@ -54,13 +54,16 @@ VMs need KVM, so runs happen on a KVM host, never on the desktop you're using.
 `profiles/desktop-boot` is a UEFI guest with three virtio heads that boots
 OVMF, GRUB, Plymouth, greetd with the vigil greeter, and a Hyprland session
 through uwsm. It has no snapshot (QEMU cannot `savevm` OVMF's writable pflash),
-so every run is a cold boot. Host needs: `qemu-img`, `xorriso`, OVMF
+so every run is a cold boot. The install hook builds desktop-boot, hypr-DE's
+`hypr-de-scene` plugin (which covers the desktop while it assembles) and vigil
+inside the guest, and configures desktop-boot through
+`/etc/desktop-boot/config.env` and `desktop-boot apply`. Host needs: `qemu-img`, `xorriso`, OVMF
 (`edk2-ovmf`), and `ffmpeg` and ImageMagick for the report.
 
 ```sh
 nice -n 19 ionice -c3 profiles/desktop-boot/build
 profiles/desktop-boot/vm up && profiles/desktop-boot/vm wait ssh 120
-profiles/desktop-boot/install-desktop-boot --desktop-boot DIR [--ref REF] --vigil DIR
+profiles/desktop-boot/install-desktop-boot --desktop-boot DIR --hypr-de DIR --vigil DIR
 profiles/desktop-boot/vm down
 nice -n 19 ionice -c3 examples/desktop-boot/full-boot --out RUN
 ```

@@ -8,12 +8,18 @@ VM="$HERE/vm"
 
 usage() {
     cat <<'USAGE'
-install-desktop-boot --desktop-boot DIR [--ref REF]
+install-desktop-boot --desktop-boot DIR [--ref REF] [--hypr-de DIR [--hypr-de-ref REF]]
                      [--vigil DIR [--vigil-ref REF] | --vigil-pkg FILE]
 
-Installs a desktop-boot checkout and a vigil build into the running desktop-boot guest.
+Installs a desktop-boot checkout, hypr-DE's hypr-de-scene plugin and a vigil
+build into the running desktop-boot guest.
 
-  --desktop-boot DIR   desktop-boot checkout; its working tree, or the tree of --ref REF
+  --desktop-boot DIR   desktop-boot checkout; its working tree, or the tree of --ref REF.
+                       Built and installed by its install.sh, then configured through
+                       /etc/desktop-boot/config.env and desktop-boot apply
+  --hypr-de DIR        hypr-DE checkout; packaging/hypr-de-scene is built in the guest
+                       against the guest's Hyprland and installed (--hypr-de-ref REF
+                       builds that commit instead of the working tree)
   --vigil DIR          vigil checkout, built in the guest from packaging/PKGBUILD and
                        installed with pacman -U (VIGIL_JOBS=N cargo jobs, default 2);
                        --vigil-ref REF builds that commit instead of the working tree
@@ -23,11 +29,13 @@ The guest must be up: profiles/desktop-boot/vm up && profiles/desktop-boot/vm wa
 USAGE
 }
 
-DB="" DB_REF="" VIGIL="" VIGIL_REF="" VIGIL_PKG=""
+DB="" DB_REF="" HDE="" HDE_REF="" VIGIL="" VIGIL_REF="" VIGIL_PKG=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --desktop-boot) DB="$2"; shift 2 ;;
         --ref) DB_REF="$2"; shift 2 ;;
+        --hypr-de) HDE="$2"; shift 2 ;;
+        --hypr-de-ref) HDE_REF="$2"; shift 2 ;;
         --vigil) VIGIL="$2"; shift 2 ;;
         --vigil-ref) VIGIL_REF="$2"; shift 2 ;;
         --vigil-pkg) VIGIL_PKG="$2"; shift 2 ;;
@@ -35,7 +43,7 @@ while [ $# -gt 0 ]; do
         *) echo "install-desktop-boot: unknown argument $1" >&2; exit 2 ;;
     esac
 done
-[ -n "$DB$VIGIL$VIGIL_PKG" ] || { echo "install-desktop-boot: nothing to install (see --help)" >&2; exit 2; }
+[ -n "$DB$HDE$VIGIL$VIGIL_PKG" ] || { echo "install-desktop-boot: nothing to install (see --help)" >&2; exit 2; }
 [ -z "$VIGIL" ] || [ -z "$VIGIL_PKG" ] || { echo "install-desktop-boot: --vigil and --vigil-pkg are exclusive" >&2; exit 2; }
 "$VM" ssh true >/dev/null 2>&1 || { echo "install-desktop-boot: the guest is not reachable (vm up; vm wait ssh)" >&2; exit 1; }
 
@@ -49,8 +57,27 @@ tree_tar() {
 if [ -n "$DB" ]; then
     echo "== desktop-boot${DB_REF:+ @ $DB_REF}"
     tree_tar "$DB" "$DB_REF" desktop-boot | "$VM" ssh 'rm -rf ~/desktop-boot && tar -xf - -C ~'
-    "$VM" ssh 'cp /usr/local/share/hypr-qa/desktop-boot-config.env ~/desktop-boot/config.env'
-    "$VM" ssh "cd ~/desktop-boot && DEBUG_STAGE_TAGS=$DEBUG_STAGE_TAGS ./install.sh" 2>&1 | sed 's/^/   /'
+    "$VM" ssh 'bash -se' <<GUEST 2>&1 | sed 's/^/   /'
+set -euo pipefail
+cd ~/desktop-boot
+CARGO_BUILD_JOBS=\${DB_JOBS:-2} nice -n 19 ./install.sh --noconfirm --no-apply
+sudo install -Dm644 /usr/local/share/hypr-qa/desktop-boot-config.env /etc/desktop-boot/config.env
+sudo env DEBUG_STAGE_TAGS=$DEBUG_STAGE_TAGS desktop-boot apply
+GUEST
+fi
+
+if [ -n "$HDE" ]; then
+    echo "== hypr-de-scene${HDE_REF:+ @ $HDE_REF} (built in the guest)"
+    ver=$(sed -n 's/^pkgver=//p' "$HDE/packaging/hypr-de-scene/PKGBUILD")
+    [ -n "$ver" ] || { echo "install-desktop-boot: no pkgver in $HDE/packaging/hypr-de-scene/PKGBUILD" >&2; exit 1; }
+    "$VM" ssh 'rm -rf ~/hypr-de-scene-build && mkdir -p ~/hypr-de-scene-build'
+    tree_tar "$HDE" "$HDE_REF" "hypr-de-scene-$ver" | gzip -1 | "$VM" ssh "cat >~/hypr-de-scene-build/hypr-de-scene-$ver.tar.gz"
+    "$VM" ssh 'cat >~/hypr-de-scene-build/PKGBUILD' <"$HDE/packaging/hypr-de-scene/PKGBUILD"
+    "$VM" ssh 'bash -se' <<GUEST 2>&1 | sed 's/^/   /'
+set -euo pipefail
+cd ~/hypr-de-scene-build
+nice -n 19 makepkg -sif --noconfirm --nocheck --skipchecksums 2>&1 | tail -n 25
+GUEST
 fi
 
 if [ -n "$VIGIL" ]; then
@@ -77,4 +104,4 @@ elif [ -n "$VIGIL_PKG" ]; then
 fi
 
 echo "== installed"
-"$VM" ssh 'pacman -Q vigil 2>/dev/null || echo "vigil: not installed"; ls /usr/local/bin/desktop-boot-* /usr/share/desktop-boot/scene.json 2>&1 | head'
+"$VM" ssh 'for p in desktop-boot hypr-de-scene vigil; do pacman -Q "$p" 2>/dev/null || echo "$p: not installed"; done; ls /usr/bin/desktop-boot-session /usr/lib/hypr-de/hypr-de-scene.so /usr/share/desktop-boot/scene.json 2>&1'

@@ -50,16 +50,17 @@ install -d /etc/greetd /usr/local/share/wayland-sessions
 cat >/usr/local/bin/qa-greeter <<'GREETER'
 #!/bin/sh
 if [ -x /usr/bin/vigil ]; then exec /usr/bin/env DEBUG_STAGE_TAGS=@DEBUG_STAGE_TAGS@ /usr/bin/vigil; fi
-exec /usr/bin/agreety --cmd "/usr/bin/env DEBUG_STAGE_TAGS=@DEBUG_STAGE_TAGS@ /usr/local/bin/desktop-boot-session uwsm start -e -D Hyprland hyprland.desktop"
+session="uwsm start -e -D Hyprland hyprland.desktop"
+if [ -x /usr/bin/desktop-boot-session ]; then session="/usr/bin/desktop-boot-session $session"; fi
+exec /usr/bin/agreety --cmd "/usr/bin/env DEBUG_STAGE_TAGS=@DEBUG_STAGE_TAGS@ $session"
 GREETER
 sed -i "s/@DEBUG_STAGE_TAGS@/$DEBUG_STAGE_TAGS/g" /usr/local/bin/qa-greeter
 chmod 0755 /usr/local/bin/qa-greeter
-[ -e /usr/local/bin/desktop-boot-session ] || printf '#!/bin/sh\nexec "$@"\n' >/usr/local/bin/desktop-boot-session
-chmod 0755 /usr/local/bin/desktop-boot-session
 sed "s|@DEBUG_STAGE_TAGS@|$DEBUG_STAGE_TAGS|g" "$SHARE/desktop-boot.session" >/usr/local/share/wayland-sessions/desktop-boot.desktop
 sed 's|^command = .*|command = "/usr/local/bin/qa-greeter"|' "$SHARE/greetd.toml" >/etc/greetd/config.toml
 install -Dm644 "$SHARE/vigil.toml" /etc/greetd/vigil.toml
 systemctl enable greetd.service
+systemctl --global enable waybar.service
 systemctl set-default graphical.target
 
 esp=$(lsblk -nrpo PATH,PARTTYPE | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')

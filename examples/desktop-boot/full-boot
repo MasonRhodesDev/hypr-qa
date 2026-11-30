@@ -151,6 +151,10 @@ def main():
         results["desktop_reached"] = t is not None
         if t:
             mark("desktop", t)
+            t = wait_for("the boot scene's release", sh_ok("journalctl -b -t hypr-de-scene | grep -q 'scene: released'"), 20)
+            results["scene_released"] = t is not None
+            if t:
+                mark("scene-released-seen", t)
             time.sleep(6)
             if not a.no_reboot:
                 vm("ssh", "sudo systemctl reboot")

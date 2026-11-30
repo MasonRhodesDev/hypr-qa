@@ -66,6 +66,22 @@ class Profile(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("--desktop-boot DIR", r.stdout)
 
+    def test_the_guest_uses_desktop_boot_as_packaged_today(self):
+        files = os.path.join(PROFILE, "files")
+        lua = open(os.path.join(files, "hyprland-qa.lua.tmpl")).read()
+        self.assertNotIn("login-splash", lua)
+        self.assertIn('hl.plugin.load(scene_plugin)', lua)
+        self.assertIn('"/usr/lib/hypr-de/hypr-de-scene.so"', lua)
+        self.assertIn('namespace = "desktop-boot-splash"', lua)
+        session = open(os.path.join(files, "desktop-boot.session")).read()
+        self.assertIn("/usr/bin/desktop-boot-session uwsm start", session)
+        for name in ("provision.sh", "desktop-boot.session", "greetd.toml"):
+            self.assertNotIn("/usr/local/bin/desktop-boot-", open(os.path.join(files, name)).read(), name)
+        hook = open(os.path.join(PROFILE, "install-desktop-boot")).read()
+        self.assertIn("./install.sh --noconfirm --no-apply", hook)
+        self.assertIn("/etc/desktop-boot/config.env", hook)
+        self.assertIn("desktop-boot apply", hook)
+
     def test_the_profile_carries_no_host_specific_values(self):
         bad = ("/home/", "/root/", "HDMI-A-", "DP-")
         for root, _, files in os.walk(PROFILE):
