@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-pointer — is the pointer in a screendump a given XCursor image?
+"""check-pointer: checks whether the pointer in a screendump is a given XCursor image.
 
     check-pointer SHOT X Y XCURSOR_FILE SIZE
 
