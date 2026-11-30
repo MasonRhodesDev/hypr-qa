@@ -1,41 +1,4 @@
 #!/usr/bin/env python3
-"""full-boot: cold boot the desktop-boot guest, record every head from power-on to
-the desktop and through a reboot, and write a report with per-head contact sheets.
-
-    examples/desktop-boot/full-boot [--out DIR] [--fps N] [--sheet-every S] [--no-reboot]
-
-Prerequisites: the guest is built (profiles/desktop-boot/build), desktop-boot and
-vigil are installed in it (profiles/desktop-boot/install-desktop-boot), and it is
-powered off. Run it niced: `nice -n 19 ionice -c3 examples/desktop-boot/full-boot`.
-
-What it does (every step is stamped on the host's CLOCK_MONOTONIC, the clock of the
-recorder's frames):
-
-  power-on      `vm up` (OVMF starts, the VM has three virtio heads)
-  record        one recorder per head, started as soon as QEMU is up
-  greeter       the greeter process is running (polled over ssh once sshd is up)
-  login         the password is typed into the greeter (kiosk user "qa": no username stage)
-  desktop       Hyprland reports three monitors and waybar runs
-  reboot        `systemctl reboot` from the session: shutdown splash, firmware, GRUB,
-                Plymouth and the greeter again
-  greeter-2     the greeter of the second boot
-  stop          recording stops a few seconds after that
-
-Output, in --out (default runs/desktop-boot-full-boot/<UTC>):
-
-  rec/head0..2/        a vmkit run dir per head (frames/%06d.png, frames.jsonl on the
-                       shared host clock, video.mkv, summary.json); rec/heads.json
-  marks.json           the steps above with their host-clock times
-  report.html          rows = moments in time, columns = heads, so one row is the
-                       same instant on every screen; marks are labelled
-  sheets/head<N>.png   one contact sheet per head
-  results.json         loose checks: every head recorded, the greeter and the desktop
-                       were reached, the reboot came back to the greeter
-
-Checks are deliberately loose while the boot stages are still changing; the recording
-is the deliverable. Exit 0 when all steps completed, 1 when a step timed out, 2 on
-a usage or setup error.
-"""
 import argparse
 import html
 import json
@@ -66,7 +29,6 @@ def guest_ok(cmd, timeout=15):
 
 
 def wait_for(what, cond, timeout_s, every=2.0):
-    """Poll cond() until true; returns the host-clock time it became true, or None."""
     end = time.monotonic() + timeout_s
     while time.monotonic() < end:
         if cond():
@@ -81,7 +43,6 @@ def sh_ok(cmd):
 
 
 def thumbs(run, head, rows, outdir, width):
-    """Thumbnail the frame nearest each row time; returns [(row_index, frame dict, jpg path)]."""
     frames = [json.loads(x) for x in open(os.path.join(run, f"head{head}", "frames.jsonl")) if x.strip()]
     out = []
     j = 0
@@ -104,16 +65,16 @@ def report(out, power_on, marks, heads, every_s, width=360):
     sdir = os.path.join(out, "sheets"); os.makedirs(sdir, exist_ok=True)
     last = max(m["t"] for m in marks)
     t_end = last + 4_000_000_000
-    rows = []                                   # (t, label)
+    rows = []
     t = power_on
     while t < t_end:
         rows.append((t, ""))
         t += int(every_s * 1e9)
-    for m in marks:                             # a row at each mark, between the periodic ones
+    for m in marks:
         rows.append((m["t"], m["name"]))
     rows.sort()
     per_head = {h: thumbs(run, h, rows, tdir, width) for h in heads}
-    for h in heads:                             # one contact sheet per head
+    for h in heads:
         jpgs = [p for _, _, p in per_head[h] if os.path.exists(p)]
         if jpgs and shutil.which("magick"):
             subprocess.run(["magick", "montage", *jpgs, "-tile", "4x", "-geometry", f"{width}x+4+4",
@@ -146,7 +107,7 @@ portrait screen: its frames are the physical landscape scanout, so the content l
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description="Cold boot the desktop-boot guest, record every head from power-on through a reboot, and write report.html, marks.json and results.json.")
     ap.add_argument("--out", help="output dir (default runs/desktop-boot-full-boot/<UTC>)")
     ap.add_argument("--fps", type=float, default=5.0,
                     help="frames per second per head (default 5: three heads at up to 4K are heavy; 30 works but is slow)")

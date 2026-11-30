@@ -1,25 +1,10 @@
 #!/usr/bin/env bash
-# vm — drive the desktop-boot guest through vmkit with this profile's flags.
-#
-#   vm up                  cold boot (UEFI, 3 heads, headless, VNC :33, ssh 2233), niced
-#   vm down                graceful power off
-#   vm reset               hard reset (QMP system_reset): a cold reboot without ssh
-#   vm layout              the --layout string for pointer commands (see below)
-#   vm session CMD...      run CMD in the guest's Hyprland session (qa-session)
-#   vm <anything else>     passed to vmkit with this profile's flags: shot --heads,
-#                          heads, find --head N, record start --heads all, ssh, ...
-#
-# There are no snapshots: savevm cannot snapshot OVMF's writable pflash, so every
-# run is a cold boot (the point of this profile).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=profile.env
 . "$HERE/profile.env"
 
-# Head rectangles in Hyprland's compositor space, in head order, for vmkit's
-# head-aware pointer mapping ("X,Y,W,H;..."). A rotated head (transform 1 or 3)
-# is H x W there.
 layout() {
     local i out="" w h x y
     for i in "${!HEAD_MODES[@]}"; do

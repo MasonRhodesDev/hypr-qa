@@ -1,5 +1,3 @@
-"""profiles/desktop-boot: the layout string, the vmkit flags `vm` passes, the install
-hook's argument handling, and the full-boot report builder (no QEMU)."""
 import importlib.machinery
 import importlib.util
 import json
@@ -36,7 +34,6 @@ class Profile(unittest.TestCase):
 
     def test_layout_is_compositor_space_with_the_portrait_head_swapped(self):
         r = self.vm("layout")
-        # head 0 centre ultrawide, head 1 left, head 2 right and rotated (3840x2160 -> 2160x3840)
         self.assertEqual(r.stdout.strip(), "1920,0,3440,1440;0,0,1920,1080;5360,0,2160,3840")
 
     def test_every_vmkit_call_carries_the_heads_uefi_and_layout(self):
@@ -64,14 +61,13 @@ class Profile(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("exclusive", r.stderr)
 
-    def test_install_hook_help_is_its_header(self):
+    def test_install_hook_prints_usage(self):
         r = subprocess.run([os.path.join(PROFILE, "install-desktop-boot"), "--help"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertIn("--desktop-boot DIR", r.stdout)
 
     def test_the_profile_carries_no_host_specific_values(self):
-        # portability: no home paths, hostnames or this machine's monitor names in committed files
-        bad = ("/home/", "mason", "immaduck", "HDMI-A-1", "DP-1", "DP-2")
+        bad = ("/home/", "/root/", "HDMI-A-", "DP-")
         for root, _, files in os.walk(PROFILE):
             for n in files:
                 with open(os.path.join(root, n), errors="replace") as f:
@@ -103,7 +99,7 @@ class FullBootReport(unittest.TestCase):
         fb.report(out, 100 * s, marks, [0, 1, 2], every_s=2, width=32)
         with open(os.path.join(out, "report.html")) as f:
             page = f.read()
-        self.assertEqual(page.count("<img "), 3 * (len(marks) + 4))     # 0,2,4 s rows + 2 marks + the 4 s tail row(s)
+        self.assertEqual(page.count("<img "), 3 * (len(marks) + 4))
         self.assertIn("greeter", page)
         self.assertIn("inactive: no scanout", page)
         for h in (0, 1, 2):

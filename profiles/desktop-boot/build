@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# build — produce the desktop-boot guest from scratch on the KVM host.
-#
-#   profiles/desktop-boot/build
-#
-# 1. cache the newest Arch Linux cloud image (sha256-verified) under $BASE_DIR
-# 2. create a fresh per-profile qcow2 overlay on it
-# 3. build the cloud-init NoCloud seed ISO with xorriso
-# 4. first boot (UEFI/OVMF, three virtio heads): cloud-init starts the provisioning
-#    service (full upgrade; hyprland, uwsm, greetd, plymouth, GRUB on the ESP, the
-#    desktop-boot and vigil dependencies; config for three monitors)
-# 5. reboot cold and check the chain's base: firmware to GRUB to the kernel with
-#    three DRM connectors, a GRUB NVRAM entry, the greeter on tty1
-# 6. shut down
-#
-# The guest has no desktop-boot and no vigil yet: install-desktop-boot adds them
-# (any branch), and the greeter falls back to agreety until then. Destroys any
-# previous overlay and OVMF NVRAM; keeps cached base images.
-# Everything runs under nice 19 / ionice idle.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -118,7 +100,7 @@ phase "first boot to ssh"
 
 phase "provisioning"
 st=none
-for _ in $(seq 1 480); do   # up to 40 min
+for _ in $(seq 1 480); do
     st=$("$VM" ssh 'cat /var/lib/hypr-qa/status 2>/dev/null || echo none' 2>/dev/null || echo unreachable)
     case "$st" in
         ok) break ;;
