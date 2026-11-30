@@ -286,7 +286,7 @@ class RunnerE2E(unittest.TestCase):
         self.assertIn(f"push {binary} /usr/local/bin/tool", open(os.path.join(self.state, "calls.log")).read())
         os.unlink(os.path.join(self.state, "calls.log"))
         with mock.patch.dict(os.environ, {"HQA_TEST_BIN": ""}):
-            code, run = self.run_it(text)
+            code, run = self.run_it(text.replace('name="p"', 'name="q"'))
         self.assertEqual(code, 2)
         res = json.load(open(os.path.join(run, "results.json")))
         self.assertTrue(any("$HQA_TEST_BIN is not set" in e for e in res["errors"]), res["errors"])
