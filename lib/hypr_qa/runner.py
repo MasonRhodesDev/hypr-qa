@@ -220,7 +220,11 @@ class Runner:
         for i, s in enumerate(self.doc.get("setup", []), 1):
             if "push" in s:
                 p = s["push"]
-                src = p["src"] if os.path.isabs(p["src"]) else os.path.join(self.sdir, p["src"])
+                try:
+                    src = S.expand_push_src(p["src"])
+                except S.ScenarioError as e:
+                    raise RunError(f"setup[{i}] {e}") from None
+                src = src if os.path.isabs(src) else os.path.join(self.sdir, src)
                 say(f"setup[{i}] push {src} -> {p['dst']}")
                 if not os.path.isfile(src):
                     raise RunError(f"setup[{i}] push: no such file {src}")

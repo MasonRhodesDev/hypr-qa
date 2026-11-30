@@ -184,6 +184,22 @@ class Validate(unittest.TestCase):
                         S.ScenarioError, rf"setup\[1\]: push.{key} .*may only contain"):
                     S.validate(d)
         S.validate(scn("../fx/a_b-1.2+x.py", "/usr/local/bin/x@y:z,w=v"))
+        S.validate(scn("${HQA_BIN}", "/b"))
+        S.validate(scn("$HQA_DIR/bin/x", "/b"))
+        with self.assertRaisesRegex(S.ScenarioError, r"push.dst .*may only contain"):
+            S.validate(scn("a", "${HQA_DST}"))
+
+    def test_push_src_expands_variables(self):
+        env = {"HQA_BIN": "/opt/hh/hyprhands", "HQA_DIR": "/opt/hh"}
+        self.assertEqual(S.expand_push_src("${HQA_BIN}", env), "/opt/hh/hyprhands")
+        self.assertEqual(S.expand_push_src("$HQA_DIR/x", env), "/opt/hh/x")
+        self.assertEqual(S.expand_push_src("plain/path", env), "plain/path")
+        with self.assertRaisesRegex(S.ScenarioError, r"\$HQA_MISSING is not set"):
+            S.expand_push_src("${HQA_MISSING}", env)
+        with self.assertRaisesRegex(S.ScenarioError, r"\$HQA_EMPTY is not set"):
+            S.expand_push_src("$HQA_EMPTY", {"HQA_EMPTY": ""})
+        with self.assertRaisesRegex(S.ScenarioError, r"expands to"):
+            S.expand_push_src("${HQA_BIN}", {"HQA_BIN": "/tmp/a b"})
 
     def test_load_reports_toml_errors_with_path(self):
         with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:

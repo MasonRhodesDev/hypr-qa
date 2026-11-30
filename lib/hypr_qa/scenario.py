@@ -7,6 +7,7 @@ from . import lua
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PUSH_PATH_RE = re.compile(r"^[A-Za-z0-9._/@:+,=-]+$")
+PUSH_VAR_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
 _OFFSET = re.compile(r"^([+-])(\d+(?:\.\d+)?)(ms|s)$")
 _UNIT_NS = {"ms": 1_000_000, "s": 1_000_000_000}
@@ -232,9 +233,11 @@ def validate(doc):
             _str(s["push"]["src"], where, "push.src")
             _str(s["push"]["dst"], where, "push.dst")
             for k in ("src", "dst"):
-                if not PUSH_PATH_RE.match(s["push"][k]):
+                shown = PUSH_VAR_RE.sub("v", s["push"][k]) if k == "src" else s["push"][k]
+                if not PUSH_PATH_RE.match(shown):
                     raise ScenarioError(f"{where}: push.{k} {s['push'][k]!r} may only contain letters, digits "
-                                        "and . _ / @ : + , = - (it goes through a remote shell unquoted)")
+                                        "and . _ / @ : + , = -" + (", plus $VAR or ${VAR}" if k == "src" else "")
+                                        + " (it goes through a remote shell unquoted)")
             if "mode" in s["push"] and not re.match(r"^[0-7]{3,4}$", str(s["push"]["mode"])):
                 raise ScenarioError(f"{where}: push.mode must be an octal string like \"0755\", got {s['push']['mode']!r}")
         else:
@@ -266,6 +269,22 @@ def validate(doc):
         for k, e in enumerate(exps, 1):
             validate_expect(e, f"{where} expect[{k}]")
     return doc
+
+
+def expand_push_src(src, env=None):
+    env = os.environ if env is None else env
+
+    def value(m):
+        name = m.group(1) or m.group(2)
+        if not env.get(name):
+            raise ScenarioError(f"push.src {src!r}: ${name} is not set (export it to the path of the file to push)")
+        return env[name]
+
+    out = PUSH_VAR_RE.sub(value, src)
+    if not PUSH_PATH_RE.match(out):
+        raise ScenarioError(f"push.src {src!r} expands to {out!r}, which may only contain letters, digits "
+                            "and . _ / @ : + , = -")
+    return out
 
 
 def load(path):
