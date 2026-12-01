@@ -1,0 +1,25 @@
+
+hl.env("XCURSOR_THEME", "Adwaita")
+hl.env("XCURSOR_SIZE", "24")
+
+@MONITORS@
+
+hl.config({
+    ecosystem = { no_update_news = true, no_donation_nag = true },
+    misc = {
+        disable_hyprland_logo    = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper  = 0,
+        background_color         = "rgba(0b0d10ff)",
+    },
+    animations = { enabled = false },
+})
+
+hl.layer_rule({ name = "desktop-boot-splash", match = { namespace = "desktop-boot-splash" }, no_anim = true })
+
+local scene_plugin = "/usr/lib/hypr-de/hypr-de-scene.so"
+local scene_ok, scene_file = pcall(io.open, scene_plugin)
+if scene_ok and scene_file then
+    scene_file:close()
+    hl.plugin.load(scene_plugin)
+end

@@ -1,0 +1,10 @@
+[sessions]
+dirs = ["/usr/local/share/wayland-sessions"]
+default = "Hyprland (desktop-boot)"
+remember = false
+
+[greeter]
+user = "qa"
+
+[users]
+show_list = false
