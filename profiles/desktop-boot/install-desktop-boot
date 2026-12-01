@@ -54,6 +54,13 @@ tree_tar() {
     fi
 }
 
+tree_file() {
+    local dir="$1" ref="$2" path="$3"
+    if [ -n "$ref" ]; then git -C "$dir" show "$ref:$path"
+    else cat "$dir/$path"
+    fi
+}
+
 if [ -n "$DB" ]; then
     echo "== desktop-boot${DB_REF:+ @ $DB_REF}"
     tree_tar "$DB" "$DB_REF" desktop-boot | "$VM" ssh 'rm -rf ~/desktop-boot && tar -xf - -C ~'
@@ -68,11 +75,13 @@ fi
 
 if [ -n "$HDE" ]; then
     echo "== hypr-de-scene${HDE_REF:+ @ $HDE_REF} (built in the guest)"
-    ver=$(sed -n 's/^pkgver=//p' "$HDE/packaging/hypr-de-scene/PKGBUILD")
-    [ -n "$ver" ] || { echo "install-desktop-boot: no pkgver in $HDE/packaging/hypr-de-scene/PKGBUILD" >&2; exit 1; }
+    pkgbuild=$(tree_file "$HDE" "$HDE_REF" packaging/hypr-de-scene/PKGBUILD) \
+        || { echo "install-desktop-boot: no packaging/hypr-de-scene/PKGBUILD in $HDE${HDE_REF:+ @ $HDE_REF}" >&2; exit 1; }
+    ver=$(sed -n 's/^pkgver=//p' <<<"$pkgbuild")
+    [ -n "$ver" ] || { echo "install-desktop-boot: no pkgver in $HDE${HDE_REF:+ @ $HDE_REF} packaging/hypr-de-scene/PKGBUILD" >&2; exit 1; }
     "$VM" ssh 'rm -rf ~/hypr-de-scene-build && mkdir -p ~/hypr-de-scene-build'
     tree_tar "$HDE" "$HDE_REF" "hypr-de-scene-$ver" | gzip -1 | "$VM" ssh "cat >~/hypr-de-scene-build/hypr-de-scene-$ver.tar.gz"
-    "$VM" ssh 'cat >~/hypr-de-scene-build/PKGBUILD' <"$HDE/packaging/hypr-de-scene/PKGBUILD"
+    "$VM" ssh 'cat >~/hypr-de-scene-build/PKGBUILD' <<<"$pkgbuild"
     "$VM" ssh 'bash -se' <<GUEST 2>&1 | sed 's/^/   /'
 set -euo pipefail
 cd ~/hypr-de-scene-build
@@ -82,11 +91,13 @@ fi
 
 if [ -n "$VIGIL" ]; then
     echo "== vigil${VIGIL_REF:+ @ $VIGIL_REF} (built in the guest)"
-    ver=$(sed -n 's/^pkgver=//p' "$VIGIL/packaging/PKGBUILD")
-    [ -n "$ver" ] || { echo "install-desktop-boot: no pkgver in $VIGIL/packaging/PKGBUILD" >&2; exit 1; }
+    pkgbuild=$(tree_file "$VIGIL" "$VIGIL_REF" packaging/PKGBUILD) \
+        || { echo "install-desktop-boot: no packaging/PKGBUILD in $VIGIL${VIGIL_REF:+ @ $VIGIL_REF}" >&2; exit 1; }
+    ver=$(sed -n 's/^pkgver=//p' <<<"$pkgbuild")
+    [ -n "$ver" ] || { echo "install-desktop-boot: no pkgver in $VIGIL${VIGIL_REF:+ @ $VIGIL_REF} packaging/PKGBUILD" >&2; exit 1; }
     "$VM" ssh 'rm -rf ~/vigil-build && mkdir -p ~/vigil-build ~/.cache/vigil-target'
     tree_tar "$VIGIL" "$VIGIL_REF" "vigil-$ver" | "$VM" ssh "cat >~/vigil-build/vigil-$ver.tar"
-    "$VM" ssh 'cat >~/vigil-build/PKGBUILD' <"$VIGIL/packaging/PKGBUILD"
+    "$VM" ssh 'cat >~/vigil-build/PKGBUILD' <<<"$pkgbuild"
     "$VM" ssh 'bash -se' <<GUEST 2>&1 | sed 's/^/   /'
 set -euo pipefail
 cd ~/vigil-build
