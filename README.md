@@ -8,7 +8,8 @@ Hyprland parts:
 - **Guest profiles** (`profiles/`): cloud image + cloud-init that boot straight
   into a Hyprland session, always with QMP. `plain-hyprland` is one head with a
   saved session snapshot; `steam-two-head` adds Steam on two heads at scale 1.5
-  and 1.0 (vmkit multi-head).
+  and 1.0 (vmkit multi-head); `desktop-boot` is a UEFI guest with three heads
+  for the whole boot chain (see below).
 - **Session helpers**: push a binary, run commands inside the guest's Hyprland
   session, apply Hyprland options (`hyprctl eval 'hl.config({...})'`).
 - **Scenarios**: TOML files of steps, where each step is an action
@@ -48,6 +49,31 @@ The code is stdlib Python 3.11+ in `lib/hypr_qa/`; tests: `python3 -m unittest`
 protocol path in a real guest with a fake serve.
 
 VMs need KVM, so runs happen on a KVM host, never on the desktop you're using.
+
+## desktop-boot: the whole boot chain
+
+`profiles/desktop-boot` is a UEFI guest with three virtio heads that boots
+OVMF, GRUB, Plymouth, greetd with the vigil greeter, and a Hyprland session
+through uwsm. It has no snapshot (QEMU cannot `savevm` OVMF's writable pflash),
+so every run is a cold boot. The install hook builds desktop-boot, hypr-DE's
+`hypr-de-scene` plugin (which covers the desktop while it assembles) and vigil
+inside the guest, and configures desktop-boot through
+`/etc/desktop-boot/config.env` and `desktop-boot apply`. Host needs: `qemu-img`, `xorriso`, OVMF
+(`edk2-ovmf`), and `ffmpeg` and ImageMagick for the report.
+
+```sh
+nice -n 19 ionice -c3 profiles/desktop-boot/build
+profiles/desktop-boot/vm up && profiles/desktop-boot/vm wait ssh 120
+profiles/desktop-boot/install-desktop-boot --desktop-boot DIR --hypr-de DIR --vigil DIR
+profiles/desktop-boot/vm down
+nice -n 19 ionice -c3 examples/desktop-boot/full-boot --out RUN
+```
+
+`full-boot` records every head from power-on to the desktop and through a
+reboot, and writes `RUN/report.html` (rows are moments on the host clock,
+columns are heads), `RUN/marks.json`, `RUN/results.json` and per-head frames
+under `RUN/rec/head<N>/`. Head modes, positions and transforms are in
+`profiles/desktop-boot/profile.env`.
 
 ## License
 
