@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import re
@@ -152,17 +153,28 @@ def save_scenario(path, doc, run_dir):
     return missing
 
 
+def create_run_dir(parent):
+    os.makedirs(parent, exist_ok=True)
+    stamp = utc_stamp()
+    for n in itertools.count(1):
+        path = os.path.join(parent, stamp if n == 1 else f"{stamp}-{n:03d}")
+        try:
+            os.mkdir(path)
+            return path
+        except FileExistsError:
+            continue
+
+
 class Runner:
     def __init__(self, scenario_path, runs_dir=None, profiles_dir=None, down=False, serve_timeout=30.0):
         self.path = os.path.abspath(scenario_path)
         self.doc = S.load(self.path)
         self.sdir = os.path.dirname(self.path)
         base = runs_dir or os.environ.get("HYPR_QA_RUNS") or os.path.join(REPO, "runs")
-        self.run_dir = os.path.abspath(os.path.join(base, self.doc["name"], utc_stamp()))
-        self.vm = VM(self.doc["profile"], os.path.join(self.run_dir, "runner.log"), profiles_dir,
-                      self.doc.get("head", 0))
-        os.makedirs(self.run_dir)
-        os.makedirs(os.path.join(self.run_dir, "frames"), exist_ok=True)
+        self.vm = VM(self.doc["profile"], profiles_dir=profiles_dir, head=self.doc.get("head", 0))
+        self.run_dir = create_run_dir(os.path.abspath(os.path.join(base, self.doc["name"])))
+        self.vm.log_path = os.path.join(self.run_dir, "runner.log")
+        os.mkdir(os.path.join(self.run_dir, "frames"))
         self.down, self.serve_timeout = down, serve_timeout
         self.errors = []
         self.steps = []
