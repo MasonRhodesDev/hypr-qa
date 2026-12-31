@@ -29,6 +29,9 @@ bin/hypr-qa check RUN --scenario tuned.toml # ... with edited checks
 bin/hypr-qa validate SCENARIO.toml          # schema errors only, no VM
 ```
 
+Every run gets its own directory. When `<UTC>` is already taken, the next run in
+that second goes to `<UTC>-002`, then `<UTC>-003`.
+
 `run` restores the profile's snapshot through `profiles/<name>/vm`, applies
 `[guest] hyprland`, runs `[[setup]]`, starts `[hyprhands]` if set, requires the
 `qa-cursor-plane` precheck to exit 0, records, performs the steps, and then has vmkit check
