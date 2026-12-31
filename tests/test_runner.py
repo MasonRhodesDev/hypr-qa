@@ -178,6 +178,33 @@ class LeadIn(unittest.TestCase):
         self.assertGreaterEqual(r.lead_in_s(), 7.1)
 
 
+class RunDir(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="hqa-test-")
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.runs = os.path.join(self.tmp, "runs")
+
+    def start(self, second, profile="fake"):
+        scn = os.path.join(self.tmp, "s.toml")
+        with open(scn, "w") as f:
+            f.write(f'name="d"\nprofile="{profile}"\n[[step]]\nid="a"\ndo={{wait_ms=1}}\n')
+        with mock.patch("time.gmtime", return_value=time.struct_time((2026, 1, 2, 3, 4, second, 4, 2, 0))):
+            return runner.Runner(scn, runs_dir=self.runs, profiles_dir=os.path.join(HERE, "fake_profiles")).run_dir
+
+    def test_runs_in_the_same_second_get_their_own_dirs_in_time_order(self):
+        dirs = [self.start(5), self.start(5), self.start(5), self.start(6)]
+        self.assertEqual(len(set(dirs)), 4, dirs)
+        self.assertEqual(dirs, sorted(dirs))
+        for d in dirs:
+            self.assertTrue(os.path.isdir(os.path.join(d, "frames")), d)
+            self.assertTrue(os.path.basename(d).startswith("20260102T03040"), d)
+
+    def test_unknown_profile_leaves_no_run_dir(self):
+        with self.assertRaises(runner.RunError):
+            self.start(5, profile="missing")
+        self.assertFalse(os.path.exists(self.runs))
+
+
 @unittest.skipUnless(os.access(VMKIT, os.X_OK), f"needs vmkit at {VMKIT}")
 class RunnerE2E(unittest.TestCase):
     def setUp(self):
